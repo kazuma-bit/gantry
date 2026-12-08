@@ -1,0 +1,9 @@
+# Archive & helper scripts (not part of the deployed storefront)
+files.zip
+fetch_product_photos.py
+
+# OS & editor junk
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

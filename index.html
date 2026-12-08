@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Gantry: Refurbished Business Laptops</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Doto:wght@100..900&family=JetBrains+Mono:wght@400;600&family=Newsreader:opsz,wght@6..72,400;6..72,500&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="home.css">
+</head>
+<body data-page="index.html" class="home">
+  <noscript>
+    <p class="wrap nojs">Gantry needs JavaScript to show the page menu, products, and cart. Turn JavaScript on, then reload.</p>
+  </noscript>
+
+  <svg width="0" height="0" class="vh" aria-hidden="true">
+    <symbol id="chev" viewBox="0 0 8 12">
+      <path d="M1.5 1.5L6 6l-4.5 4.5"/>
+    </symbol>
+  </svg>
+
+  <main id="main">
+    <section class="hero2" aria-labelledby="lh">
+      <video class="bg" src="images/hero.mp4" poster="images/hero-poster.jpg" muted loop playsinline preload="auto" aria-hidden="true" tabindex="-1"></video>
+      <div class="txt">
+        <p class="dotlabel">ThinkPad, Latitude, EliteBook</p>
+        <h1 id="lh">Business laptops, tested and ready to work.</h1>
+        <a class="nbtn" href="shop.html">
+          Discover
+          <svg class="chev" viewBox="0 0 8 12" aria-hidden="true"><use href="#chev"/></svg>
+        </a>
+      </div>
+    </section>
+
+    <section class="ed" aria-labelledby="edh">
+      <div class="inner">
+        <p class="lab">Burn-in, <span data-p="burnInHours">72</span> h</p>
+        <div class="copy">
+          <h2 id="edh">Every laptop is stress-tested before it ships.</h2>
+          <p>Built for students, developers, and remote teams: a <span data-p="burnInHours">72</span>-hour burn-in, battery check, and drive health check, with a transparent grade you can read before you buy.</p>
+          <a class="nbtn dark" href="support.html">
+            Warranty and grading
+            <svg class="chev" viewBox="0 0 8 12" aria-hidden="true"><use href="#chev"/></svg>
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="cats" aria-labelledby="ch">
+      <h2 id="ch">Shop by category</h2>
+      <div class="cgrid">
+        <a class="ctile" href="shop.html#cat=laptops" data-cat="laptops">
+          <div class="cimg">
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <rect x="10" y="12" width="44" height="30" rx="2"/>
+              <path d="M4 48h56l-4 6H8z"/>
+            </svg>
+            <img src="images/products/t14.jpg" alt="" loading="lazy">
+          </div>
+          <span class="clab">Laptops <svg class="chev" viewBox="0 0 8 12" aria-hidden="true"><use href="#chev"/></svg></span>
+          <span class="meta"></span>
+        </a>
+
+        <a class="ctile" href="shop.html#cat=cooling" data-cat="cooling">
+          <div class="cimg">
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <circle cx="32" cy="32" r="22"/>
+              <circle cx="32" cy="32" r="4"/>
+              <path d="M32 28c0-8 6-12 12-8M36 32c8 0 12 6 8 12M32 36c0 8-6 12-12 8M28 32c-8 0-12-6-8-12"/>
+            </svg>
+            <img src="images/products/v12.jpg?v=2" alt="" loading="lazy">
+          </div>
+          <span class="clab">Cooling pads <svg class="chev" viewBox="0 0 8 12" aria-hidden="true"><use href="#chev"/></svg></span>
+          <span class="meta"></span>
+        </a>
+
+        <a class="ctile" href="shop.html#cat=upgrades" data-cat="upgrades">
+          <div class="cimg">
+            <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+              <rect x="16" y="16" width="32" height="32" rx="3"/>
+              <path d="M24 8v8M32 8v8M40 8v8M24 48v8M32 48v8M40 48v8M8 24h8M8 32h8M8 40h8M48 24h8M48 32h8M48 40h8"/>
+            </svg>
+            <img src="images/products/nv1.jpg?v=2" alt="" loading="lazy">
+          </div>
+          <span class="clab">RAM and NVMe upgrades <svg class="chev" viewBox="0 0 8 12" aria-hidden="true"><use href="#chev"/></svg></span>
+          <span class="meta"></span>
+        </a>
+      </div>
+    </section>
+  </main>
+
+  <script src="data.js"></script>
+  <script src="app.js"></script>
+  <script src="chrome.js"></script>
+</body>
+</html>
