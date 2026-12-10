@@ -62,6 +62,13 @@
   const mega = document.getElementById('mega');
   const MENU_ORDER = [...Object.keys(NAV_CATEGORIES), 'warranty', 'account', 'cart'];
 
+  function syncHeaderOffset() {
+    const h = Math.ceil(header.getBoundingClientRect().height);
+    if (h > 0) {
+      document.documentElement.style.setProperty('--hdr-offset', `${h + 16}px`);
+    }
+  }
+
   function moveHighlightTo(target) {
     if (!target || matchMedia('(max-width: 800px)').matches) return;
     const wrapRect = headerWrap.getBoundingClientRect();
@@ -435,6 +442,7 @@
   );
 
   window.addEventListener('resize', () => {
+    syncHeaderOffset();
     if (currentMenu && mega.classList.contains('on')) {
       const activeTrigger = header.querySelector(`[data-m="${currentMenu}"]`);
       if (activeTrigger) moveHighlightTo(activeTrigger);
@@ -454,6 +462,7 @@
     header.classList.toggle('hide', hidden);
     document.body.classList.toggle('pill-off', hidden);
     if (hidden) closeMega();
+    window.dispatchEvent(new CustomEvent('gantry:pill'));
   };
 
   window.addEventListener(
@@ -486,7 +495,11 @@
 
   window.addEventListener('hashchange', syncActiveNav);
 
-  // Sync initial header counters, auth label, and active nav
+  // Sync initial header counters, auth label, offset, and active nav
   syncActiveNav();
   Gantry.renderHeaderState();
+  syncHeaderOffset();
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(syncHeaderOffset);
+  }
 })();

@@ -254,35 +254,98 @@
 
 @media (max-width: 900px) {
   .cgrid {
-    grid-template-columns: 1fr 1fr;
-    gap: 20px 8px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px 10px;
   }
 }
 
 @media (max-width: 800px) {
+  .hero2 {
+    min-height: 100svh;
+    justify-content: center;
+    padding: calc(var(--hdr-offset, 108px) + 12px) 20px 104px;
+    background: #000;
+  }
+
+  .hero2 .txt {
+    width: 100%;
+  }
+
+  .dotlabel {
+    font-size: clamp(0.68rem, 3.4vw, 0.96rem);
+    letter-spacing: 0.05em;
+  }
+
+  .hero2 h1 {
+    font-size: clamp(1.5rem, 7.8vw, 2.75rem);
+    margin: 10px 0 20px;
+  }
+
+  .hero2 .bg {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    bottom: auto;
+    z-index: 1;
+    width: 100%;
+    height: min(100vw, 75svh);
+    transform: translateY(-34%);
+    object-fit: cover;
+    object-position: 50% 55%;
+  }
+
+  .ed {
+    padding: 56px 0 52px;
+  }
+
   .ed .inner {
     grid-template-columns: 1fr;
-    gap: 28px;
+    gap: 20px;
+    padding: 0 20px;
   }
 
   .ed .lab {
     justify-self: start;
     margin: 0;
+    font-size: 1.05rem;
   }
 
-  .hero2 {
-    padding-top: max(150px, 28svh);
+  .ed p {
+    margin: 0 0 28px;
   }
 
-  .hero2 .bg {
-    object-fit: contain;
-    object-position: 50% 100%;
+  .cats {
+    padding: 56px 0 48px;
+  }
+
+  .cats h2 {
+    margin: 0 0 28px;
   }
 }
 
 @media (max-width: 520px) {
+  .hero2 {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .ed .inner {
+    padding: 0 16px;
+  }
+
   .cgrid {
-    grid-template-columns: 1fr;
-    gap: 24px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px 8px;
+    padding: 0 12px;
+  }
+
+  .clab {
+    font-size: 0.74rem;
+    gap: 6px;
+  }
+
+  .ctile .meta {
+    font-size: 0.68rem;
   }
 }

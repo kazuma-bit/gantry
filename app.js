@@ -430,6 +430,8 @@
     if (!isModalOpen()) {
       modalOpener = document.activeElement;
     }
+    clearTimeout(toastTimer);
+    toast.classList.remove('on');
     modal.classList.add('on');
     scrim.classList.add('on');
     setBackgroundInert(true);
@@ -1309,7 +1311,19 @@
       filterAside.inert = !isOpen;
     };
 
-    filterToggleBtn.onclick = () => setFiltersVisible(shopGrid.classList.contains('nof'));
+    const tools = $('.tools');
+    const shopSection = $('#shop');
+
+    filterToggleBtn.onclick = () => {
+      const opening = shopGrid.classList.contains('nof');
+      setFiltersVisible(opening);
+      if (opening && matchMedia('(max-width: 800px)').matches && shopSection) {
+        const toolsBottom = tools ? tools.getBoundingClientRect().bottom : 0;
+        if (filterAside.getBoundingClientRect().top < toolsBottom - 4) {
+          shopSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      }
+    };
     setFiltersVisible(!matchMedia('(max-width: 800px)').matches);
 
     grid.onclick = event => {
@@ -1331,19 +1345,17 @@
       drawCatalog(false);
     });
 
-    const tools = $('.tools');
-    const shopSection = $('#shop');
     if (tools && shopSection) {
       const syncStickyState = () => {
-        const offset = document.body.classList.contains('pill-off')
-          ? 0
-          : matchMedia('(max-width: 800px)').matches
-            ? 108
-            : 66;
+        const hdrOffset =
+          parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--hdr-offset')) ||
+          (matchMedia('(max-width: 800px)').matches ? 102 : 66);
+        const offset = document.body.classList.contains('pill-off') ? 0 : hdrOffset;
         tools.classList.toggle('stuck', shopSection.getBoundingClientRect().top <= offset + 1);
       };
       window.addEventListener('scroll', syncStickyState, { passive: true });
       window.addEventListener('resize', syncStickyState, { passive: true });
+      window.addEventListener('gantry:pill', syncStickyState);
       syncStickyState();
     }
   }
@@ -1363,12 +1375,12 @@
         const stockLabel = remaining > 0 ? `${remaining} available` : 'All in cart';
         return `
           <tr>
-            <td><strong>${escapeHtml(item.name)}</strong></td>
-            <td><span class="pill-tag">${escapeHtml(item.type)}</span></td>
-            <td class="m">${item.conductivity.toFixed(1)} W/mK</td>
-            <td class="m">${formatUsd(item.price)}</td>
-            <td class="m ${stockClass}">${stockLabel}</td>
-            <td>
+            <td data-label="Product"><strong>${escapeHtml(item.name)}</strong></td>
+            <td data-label="Type"><span class="pill-tag">${escapeHtml(item.type)}</span></td>
+            <td class="m" data-label="Conductivity">${item.conductivity.toFixed(1)} W/mK</td>
+            <td class="m" data-label="Price">${formatUsd(item.price)}</td>
+            <td class="m ${stockClass}" data-label="Stock">${stockLabel}</td>
+            <td data-label="Action">
               <button class="btn ghost sm" type="button" data-thermal-add="${escapeHtml(item.id)}" ${remaining < 1 ? 'disabled' : ''}>
                 ${remaining < 1 ? 'Max in cart' : 'Add to cart'}
               </button>
@@ -1415,7 +1427,7 @@
       heroVideo.muted = true;
       heroVideo.defaultMuted = true;
       heroVideo.playsInline = true;
-      heroVideo.loop = true;
+      heroVideo.loop = false;
 
       let armed = false;
       const armRetryOnInteraction = () => {
