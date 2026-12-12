@@ -1,20 +1,20 @@
 # Gantry — Refurbished Business Laptops E-Commerce Storefront
 
-A responsive, client-side e-commerce storefront for tested, refurbished enterprise laptops (ThinkPad, Latitude, EliteBook, ZBook, Precision), cooling pads, RAM/NVMe upgrades, and thermal interface materials.
+A responsive, client-side e-commerce storefront for tested, refurbished enterprise laptops (ThinkPad, Latitude, EliteBook, ZBook, Precision), cooling pads, and RAM/NVMe upgrades.
 
 ## Purpose & Target Customers
 
 - **Purpose:** Make buying refurbished enterprise hardware transparent and approachable by showing real condition grades, battery health, and customizable upgrade builds before checkout.
 - **Target Customers:** BSIT/CS students, software developers, remote workers, and budget-conscious teams who need durable business-class hardware at a lower cost.
-- **What Makes It Unique:** Every laptop highlights a **72-hour burn-in stress test**, transparent **Grade A / Grade B** battery-health grading, a **90-day warranty**, an interactive **Laptop Build Configurator** (RAM, NVMe SSD, OS), and a **Thermal Conductivity Guide** with direct add-to-cart actions.
+- **What Makes It Unique:** Every laptop highlights a **72-hour burn-in stress test**, transparent **Grade A / Grade B** battery-health grading, a **90-day warranty**, multi-photo product galleries, and an interactive **Laptop Build Configurator** (RAM, NVMe SSD, OS).
 
 ## Scope & Features
 
 ### Pages
 1. **Home (`index.html`)** — Looping hero video, burn-in quality overview, and dynamic category tiles with live counts and starting prices.
 2. **Shop (`shop.html`)** — 21-product catalog with real-time keyword search (names & specs), multi-facet sidebar filters (Category, Price, Availability, Condition, Capacity), price sorting, and URL-hash filter persistence.
-3. **Warranty & Grading (`support.html`)** — Condition grading breakdown (Grade A vs. Grade B), 90-day warranty policy, free-shipping threshold, and navigation to the thermal guide.
-4. **Thermal Guide (`thermal-guide.html`)** — Pad vs. paste guide and dynamically rendered W/mK conductivity comparison table with live stock tracking and Add-to-Cart buttons.
+3. **Product Detail (`product.html`)** — Multi-photo studio gallery, inline laptop build configurator, specs breakdown, Gantry quality assurance overview, box contents, and related products.
+4. **Warranty & Grading (`support.html`)** — Condition grading breakdown (Grade A vs. Grade B), 90-day warranty policy, and free-shipping threshold.
 
 ### Core & Added Functionalities
 - **Catalog, Search, Filter & Sort:** Driven dynamically from `data.js` and `app.js`.

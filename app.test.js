@@ -16,10 +16,11 @@ const {
   getAuthValidationRules
 } = require('./app.js');
 
-test('calcConfigPrice adds RAM, SSD, and OS upgrade costs', () => {
+test('calcConfigPrice adds RAM and SSD upgrade costs with no extra charge for Windows', () => {
   const t480 = PRODUCTS.find(p => p.id === 't480');
   assert.equal(calcConfigPrice(t480, { ram: 16, ssd: 512, os: 'Linux' }), 249);
-  assert.equal(calcConfigPrice(t480, { ram: 32, ssd: 1024, os: 'Windows' }), 249 + 55 + 60 + 45);
+  assert.equal(calcConfigPrice(t480, { ram: 16, ssd: 512, os: 'Windows' }), 249);
+  assert.equal(calcConfigPrice(t480, { ram: 32, ssd: 1024, os: 'Windows' }), 249 + 55 + 60);
 });
 
 test('calculateTotals handles empty cart, $300 free-shipping threshold, and 8% tax rounding', () => {
@@ -39,21 +40,21 @@ test('clampCartEntries enforces shared stock across different laptop configs and
     { key: 'e840|32|1024|Windows', qty: 5 },
     { key: 'e840|16|512|Linux', qty: 1 }, // duplicate key ignored
     { key: 'e840|99|512|Linux', qty: 1 }, // invalid RAM option ignored
-    { key: 'tg-kryonaut', qty: 2 } // thermal item valid
+    { key: 'nv5', qty: 2 } // non-laptop upgrade valid
   ]);
 
   assert.equal(lines.length, 3);
   assert.equal(lines[0].qty, 2);
   assert.equal(lines[1].qty, 1); // clamped to remaining 1 of 3
-  assert.equal(lines[2].product.id, 'tg-kryonaut');
+  assert.equal(lines[2].product.id, 'nv5');
   assert.equal(lines[2].qty, 2);
 });
 
-test('buildCartLine accepts thermal items and rejects non-positive quantities', () => {
-  const line = buildCartLine('ptm7950', 2);
-  assert.equal(line.price, 16);
+test('buildCartLine accepts non-laptop upgrades and rejects non-positive quantities', () => {
+  const line = buildCartLine('nv5', 2);
+  assert.equal(line.price, 49);
   assert.equal(line.qty, 2);
-  assert.equal(buildCartLine('ptm7950', 0), null);
+  assert.equal(buildCartLine('nv5', 0), null);
   assert.equal(buildCartLine('missing-id', 1), null);
 });
 

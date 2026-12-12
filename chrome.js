@@ -50,7 +50,6 @@
          <div class="footer-links">
            <a href="shop.html">Shop</a>
            <a href="support.html">Warranty &amp; Grading</a>
-           <a href="thermal-guide.html">Thermal Guide</a>
          </div>
        </div>
      </footer>`
@@ -92,10 +91,18 @@
     navHighlight.classList.remove('on');
   }
 
-  // Keep active category highlighted when on shop.html
+  // Keep active category highlighted when on shop.html or product.html
   function syncActiveNav() {
-    if (currentPage !== 'shop.html') return;
-    const activeCats = (new URLSearchParams(location.hash.slice(1)).get('cat') || '').split(',');
+    let activeCats = [];
+    if (currentPage === 'shop.html') {
+      activeCats = (new URLSearchParams(location.hash.slice(1)).get('cat') || '').split(',');
+    } else if (currentPage === 'product.html') {
+      const pid = new URLSearchParams(location.search).get('id');
+      const prod = PRODUCTS.find(p => p.id === pid);
+      if (prod) activeCats = [prod.cat];
+    } else {
+      return;
+    }
     header.querySelectorAll('nav a[data-m]').forEach(link => {
       if (link.dataset.m in NAV_CATEGORIES) {
         if (activeCats.includes(link.dataset.m)) {
@@ -116,7 +123,7 @@
           .slice(0, 3)
           .map(
             p => `
-          <a class="mti" href="shop.html#q=${encodeURIComponent(p.name)}">
+          <a class="mti" href="product.html?id=${encodeURIComponent(p.id)}">
             <div aria-hidden="true">${Gantry.renderThumb(p)}</div>
             <span class="tn">${Gantry.escapeHtml(p.name)}</span>
           </a>`
@@ -147,7 +154,7 @@
         </a>
         <div class="ml">
           <a href="support.html">Warranty &amp; grading${CHEVRON_SVG}</a>
-          <a href="thermal-guide.html">Thermal guide${CHEVRON_SVG}</a>
+          <a href="shop.html">Shop all${CHEVRON_SVG}</a>
         </div>
       </div>
     </div>`;
@@ -210,10 +217,7 @@
     const previewCards = items
       .slice(0, 3)
       .map(line => {
-        const href =
-          line.product.conductivity != null
-            ? 'thermal-guide.html'
-            : `shop.html#q=${encodeURIComponent(line.product.name)}`;
+        const href = `product.html?id=${encodeURIComponent(line.product.id)}`;
         return `
         <div class="mti mti-cart">
           <a class="mti-link" href="${href}">

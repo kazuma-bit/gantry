@@ -1,8 +1,8 @@
 // Gantry Storefront Application Logic
-// Handles catalog filtering, laptop configurator, cart & totals, user accounts,
-// client-side form validation, checkout flow, thermal guide table, and modal accessibility.
+// Handles catalog filtering, laptop configurator, product detail page, cart & totals,
+// user accounts, client-side form validation, checkout flow, and modal accessibility.
 
-((OPT, CATS, POLICY, PRODUCTS, THERMAL_ITEMS) => {
+((OPT, CATS, POLICY, PRODUCTS, TECH_SPECS) => {
   const STORAGE_KEYS = {
     cart: 'gantry-cart',
     users: 'gantry-users',
@@ -16,7 +16,7 @@
     password: 'gantry123'
   };
 
-  const ALL_PRODUCTS = [...PRODUCTS, ...THERMAL_ITEMS];
+  const ALL_PRODUCTS = PRODUCTS;
 
   // --------------------------------------------------------------------------
   // Helpers & SVG Icons
@@ -188,7 +188,6 @@
       const badge = $('.n', btn);
       if (badge) badge.textContent = count;
     });
-    renderThermalTable();
   }
 
   function addToCart(product, cfg = null) {
@@ -650,7 +649,7 @@
         <button class="x" type="button" aria-label="Close" id="mx">${ICONS.close}</button>
         <p class="kicker">Shopping cart</p>
         <h2 id="mt" tabindex="-1">Your cart is empty</h2>
-        <p class="cat">Add a refurbished laptop, cooling pad, RAM/NVMe upgrade, or thermal material to get started.</p>
+        <p class="cat">Add a refurbished laptop, cooling pad, or RAM/NVMe upgrade to get started.</p>
         <div class="total end">
           <a class="btn" href="shop.html">Browse catalog</a>
         </div>`;
@@ -1279,15 +1278,20 @@
             .map(product => {
               const grade = product.specs.find(s => /^Grade [AB]$/.test(s));
               const subtitle = grade ? `${product.specs[0]} · ${grade}` : product.specs[0];
+              const detailHref = `product.html?id=${encodeURIComponent(product.id)}`;
               return `
                 <article class="card">
-                  ${renderThumb(product)}
-                  <h3>${escapeHtml(product.name)}</h3>
+                  <a class="card-link" href="${detailHref}">
+                    ${renderThumb(product)}
+                    <h3>${escapeHtml(product.name)}</h3>
+                  </a>
                   <p class="card-meta">${escapeHtml(subtitle)}</p>
                   <span class="price">${product.laptop ? '<small>from</small> ' : ''}${formatUsd(product.price)}</span>
-                  <button class="btn ghost" type="button" data-id="${escapeHtml(product.id)}">
-                    ${product.laptop ? 'Buy now' : 'Add to cart'}
-                  </button>
+                  ${
+                    product.laptop
+                      ? `<a class="btn ghost" href="${detailHref}">Buy now</a>`
+                      : `<button class="btn ghost" type="button" data-id="${escapeHtml(product.id)}">Add to cart</button>`
+                  }
                 </article>`;
             })
             .join('')
@@ -1358,48 +1362,6 @@
       window.addEventListener('gantry:pill', syncStickyState);
       syncStickyState();
     }
-  }
-
-  // --------------------------------------------------------------------------
-  // Thermal Guide Page: Dynamic Conductivity Comparison Table
-  // --------------------------------------------------------------------------
-  function renderThermalTable() {
-    const tbody = $('#thermal');
-    if (!tbody || typeof THERMAL_ITEMS === 'undefined') return;
-
-    const sorted = [...THERMAL_ITEMS].sort((a, b) => b.conductivity - a.conductivity);
-    tbody.innerHTML = sorted
-      .map(item => {
-        const remaining = getRemainingStock(item);
-        const stockClass = remaining < 6 ? 'stock-low' : 'stock-ok';
-        const stockLabel = remaining > 0 ? `${remaining} available` : 'All in cart';
-        return `
-          <tr>
-            <td data-label="Product"><strong>${escapeHtml(item.name)}</strong></td>
-            <td data-label="Type"><span class="pill-tag">${escapeHtml(item.type)}</span></td>
-            <td class="m" data-label="Conductivity">${item.conductivity.toFixed(1)} W/mK</td>
-            <td class="m" data-label="Price">${formatUsd(item.price)}</td>
-            <td class="m ${stockClass}" data-label="Stock">${stockLabel}</td>
-            <td data-label="Action">
-              <button class="btn ghost sm" type="button" data-thermal-add="${escapeHtml(item.id)}" ${remaining < 1 ? 'disabled' : ''}>
-                ${remaining < 1 ? 'Max in cart' : 'Add to cart'}
-              </button>
-            </td>
-          </tr>`;
-      })
-      .join('');
-  }
-
-  function initThermalPage() {
-    const tbody = $('#thermal');
-    if (!tbody) return;
-    renderThermalTable();
-    tbody.addEventListener('click', event => {
-      const btn = event.target.closest('[data-thermal-add]');
-      if (!btn) return;
-      const item = findProduct(btn.dataset.thermalAdd);
-      if (item) addToCart(item, null);
-    });
   }
 
   // --------------------------------------------------------------------------
@@ -1511,14 +1473,575 @@
     }
   };
 
+  // --------------------------------------------------------------------------
+  // Apple-Style Product Detail Page (product.html)
+  // --------------------------------------------------------------------------
+  function initProductPage() {
+    const root = $('#pdp-root');
+    if (!root) return;
+
+    const params = new URLSearchParams(location.search);
+    const hashParams = new URLSearchParams(location.hash.slice(1));
+    const productId = params.get('id') || hashParams.get('id') || '';
+    const product = PRODUCTS.find(item => item.id === productId);
+
+    if (!product) {
+      document.title = 'Product not found | Gantry';
+      root.innerHTML = `
+        <div class="pdp-missing">
+          <p class="pdp-eyebrow">Catalog</p>
+          <h1>Product not found</h1>
+          <p class="cat">This item is unavailable or the product link is incomplete.</p>
+          <a class="btn" href="shop.html">Browse all products</a>
+        </div>`;
+      return;
+    }
+
+    document.title = `${product.name} | Gantry`;
+
+    const rawGallery =
+      Array.isArray(product.imgs) && product.imgs.length
+        ? product.imgs.slice()
+        : product.img
+          ? [product.img]
+          : [];
+    let gallery = rawGallery.slice();
+    let activeIdx = 0;
+
+    const grade = product.specs.find(s => /^Grade [AB]$/.test(s)) || '';
+    const selection = product.laptop ? { ram: 16, ssd: 512, os: 'Linux' } : null;
+
+    const buildOptionGroup = (key, legend, formatLabel) => `
+      <fieldset class="opt">
+        <legend>${legend}</legend>
+        <div class="seg">
+          ${Object.keys(OPT[key])
+            .map(val => {
+              const delta = OPT[key][val];
+              const checked = String(selection[key]) === val ? 'checked' : '';
+              return `<label><input type="radio" name="${key}" value="${val}" ${checked}>${formatLabel(val)}${delta ? ` (+$${delta})` : ''}</label>`;
+            })
+            .join('')}
+        </div>
+      </fieldset>`;
+
+    const boxItems = product.laptop
+      ? [
+          `Refurbished ${product.name}`,
+          'Compatible AC power adapter & power cord',
+          'Pre-installed Linux or Windows OS (configured to order)',
+          `${POLICY.burnInHours}-hour burn-in & condition grade verification sheet`
+        ]
+      : product.cat === 'cooling'
+        ? [
+            product.name,
+            'Power adapter & connection cable',
+            'Foam intake seal & quick setup notes',
+            `${POLICY.warrantyDays}-day Gantry hardware warranty`
+          ]
+        : [
+            product.name,
+            'Anti-static protective packaging',
+            'Pre-tested before dispatch',
+            `${POLICY.warrantyDays}-day Gantry hardware warranty`
+          ];
+
+    const batteryText = (product.specs[2] || '').replace(/^Battery health\s+/i, '') || '80%+ verified';
+    const overviewLines = product.laptop
+      ? [
+          `Refurbished enterprise ${product.name}`,
+          `${product.specs[0] || 'Enterprise processor'}`,
+          `${product.specs[1] || 'FHD IPS display'}`,
+          `Configurable 16GB or 32GB DDR4 memory`,
+          `Configurable 512GB or 1TB NVMe SSD storage`,
+          `Tested battery health: ${batteryText}`,
+          `Cosmetic condition: ${grade || 'Inspected'}`,
+          `Pre-installed Linux or licensed Windows included`
+        ]
+      : [
+          product.name,
+          CATS[product.cat],
+          ...product.specs,
+          `Backed by Gantry's ${POLICY.warrantyDays}-day hardware warranty`
+        ];
+
+    const featureBlocks = product.laptop
+      ? [
+          {
+            title: `${product.specs[1] || 'Crisp anti-glare FHD display'}.`,
+            body: `Work comfortably through long coding, writing, and study sessions with a clear ${product.specs[1] || 'Full HD IPS'} panel inspected for clean uniformity and zero dead-pixel defects.`
+          },
+          {
+            title: `Enterprise performance with ${product.specs[0] || 'business-class silicon'}.`,
+            body: `Built for everyday multitasking, compilers, containers, and browser-heavy workflows. Pair with up to 32GB DDR4 memory and a 1TB NVMe SSD right before checkout.`
+          },
+          {
+            title: `Verified battery health (${batteryText}).`,
+            body: `Every laptop goes through battery diagnostics before listing so you know exact remaining capacity upfront — 85%+ on Grade A units and 80%+ on Grade B units.`
+          },
+          {
+            title: `Ready to work out of the box.`,
+            body: `Choose Linux or a licensed Windows install at no extra charge. Every system is securely wiped, updated, and stress-tested for ${POLICY.burnInHours} hours before dispatch.`
+          }
+        ]
+      : product.cat === 'cooling'
+        ? [
+            {
+              title: 'High-pressure active cooling.',
+              body: `Designed with ${product.specs[0]?.toLowerCase() || 'high-pressure airflow'} to push cool air directly through laptop bottom intakes and reduce thermal throttling under sustained loads.`
+            },
+            {
+              title: `Broad laptop fit (${product.specs[1] || 'up to 17.3"'}).`,
+              body: `Fits 14-inch business ultrabooks through 15.6-inch and 17.3-inch mobile workstations with a stable, non-slip deck.`
+            },
+            {
+              title: 'Built for long sessions.',
+              body: `Keeps CPU and GPU boost clocks steadier during rendering, compiling, or extended desk work while protecting long-term component health.`
+            }
+          ]
+        : [
+            {
+              title: 'Drop-in workstation upgrade.',
+              body: `Built to ${product.specs[0] || 'enterprise'} standards for straightforward installation in compatible ThinkPad, Latitude, EliteBook, ZBook, and Precision systems.`
+            },
+            {
+              title: 'Faster boot and multitasking.',
+              body: `Expand capacity and bandwidth (${product.specs.join(', ')}) for snappier builds, larger datasets, and smoother virtual machines.`
+            },
+            {
+              title: 'Tested before dispatch.',
+              body: `Every upgrade module is verified before shipping and backed by Gantry's ${POLICY.warrantyDays}-day hardware warranty.`
+            }
+          ];
+
+    const officialSpecs = TECH_SPECS && TECH_SPECS[product.id];
+    const techSpecGroups = officialSpecs
+      ? [
+          ...officialSpecs,
+          {
+            title: product.laptop ? 'Operating System & Warranty' : 'Warranty',
+            lines: product.laptop
+              ? [
+                  'Linux or licensed Windows (pre-installed, included at no extra cost)',
+                  `${POLICY.burnInHours}-hour stress, thermal, and memory burn-in`,
+                  `${POLICY.warrantyDays}-day Gantry hardware warranty`
+                ]
+              : [
+                  `${POLICY.warrantyDays}-day Gantry hardware warranty`,
+                  `Free shipping on orders $${POLICY.freeShippingMin}+`
+                ]
+          }
+        ]
+      : product.laptop
+        ? [
+            {
+              title: 'Processor',
+              lead: product.specs[0] || 'Enterprise Processor',
+              lines: ['Thermal and sustained load verified during 72-hour burn-in']
+            },
+            {
+              title: 'Display',
+              lead: product.specs[1] || 'FHD IPS Display',
+              lines: ['Full HD (1920 × 1080) anti-glare IPS panel']
+            },
+            {
+              title: 'Testing & Warranty',
+              lines: [
+                `${POLICY.burnInHours}-hour burn-in`,
+                `${POLICY.warrantyDays}-day Gantry hardware warranty`
+              ]
+            }
+          ]
+        : [
+            {
+              title: 'Specifications',
+              lead: product.name,
+              lines: product.specs
+            }
+          ];
+
+    const sameCat = PRODUCTS.filter(p => p.cat === product.cat && p.id !== product.id);
+    const companion = product.laptop
+      ? [
+          ...sameCat.slice(0, 2),
+          ...PRODUCTS.filter(p => p.cat === 'cooling').slice(0, 1),
+          ...PRODUCTS.filter(p => p.cat === 'upgrades').slice(0, 1)
+        ]
+      : [
+          ...sameCat.slice(0, 3),
+          ...PRODUCTS.filter(p => p.cat !== product.cat).slice(0, 4 - Math.min(3, sameCat.length))
+        ];
+
+    const iconMarkup = PLACEHOLDER_SVG[product.cat] || PLACEHOLDER_SVG.cooling;
+
+    root.innerHTML = `
+      <nav class="pdp-crumb" aria-label="Breadcrumb">
+        <a href="shop.html">Shop</a>
+        <span aria-hidden="true">/</span>
+        <a href="shop.html#cat=${encodeURIComponent(product.cat)}">${escapeHtml(CATS[product.cat])}</a>
+        <span aria-hidden="true">/</span>
+        <span aria-current="page">${escapeHtml(product.name)}</span>
+      </nav>
+
+      <section class="pdp-hero">
+        <div class="pdp-media" id="pdp-media">
+          <div class="pdp-stage" id="pdp-stage">
+            <svg class="pdp-fallback" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${iconMarkup}</svg>
+            ${
+              gallery.length
+                ? `<img id="pdp-main-img" src="${escapeHtml(gallery[0])}" alt="${escapeHtml(product.name)} — photo 1 of ${gallery.length}">`
+                : ''
+            }
+            ${
+              gallery.length > 1
+                ? `<button type="button" class="pdp-nav prev" id="pdp-prev" aria-label="Previous photo">
+                     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 4L6 9l5 5"/></svg>
+                   </button>
+                   <button type="button" class="pdp-nav next" id="pdp-next" aria-label="Next photo">
+                     <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4l5 5-5 5"/></svg>
+                   </button>
+                   <span class="pdp-counter" id="pdp-counter" aria-live="polite">1 / ${gallery.length}</span>`
+                : ''
+            }
+          </div>
+          <div class="pdp-thumbs" id="pdp-thumbs"${gallery.length <= 1 ? ' hidden' : ''}></div>
+        </div>
+
+        <div class="pdp-info">
+          <div class="pdp-eyebrow-row">
+            <span class="pdp-eyebrow">${escapeHtml(CATS[product.cat])}</span>
+            ${grade ? `<span class="pill-tag">${escapeHtml(grade)}</span>` : ''}
+          </div>
+          <h1>${escapeHtml(product.name)}</h1>
+          <div class="pdp-price-row">
+            <span class="price pdp-price" id="pdp-price"></span>
+            <span class="pdp-stock" id="pdp-stock"></span>
+          </div>
+          <p class="pdp-ship-note" id="pdp-ship-note"></p>
+
+          <ul class="pdp-highlights">
+            ${product.specs
+              .filter(spec => !grade || spec !== grade)
+              .map(spec => `<li>${escapeHtml(spec)}</li>`)
+              .join('')}
+            ${
+              product.laptop
+                ? `<li>${POLICY.burnInHours}-hour burn-in tested</li>
+                   <li>${POLICY.warrantyDays}-day hardware warranty</li>`
+                : `<li>${POLICY.warrantyDays}-day hardware warranty</li>`
+            }
+          </ul>
+
+          ${
+            product.laptop
+              ? `<div class="pdp-config" id="pdp-config">
+                   ${buildOptionGroup('ram', 'Memory', v => `${v}GB DDR4`)}
+                   ${buildOptionGroup('ssd', 'Storage', v => `${formatStorage(v)} NVMe`)}
+                   ${buildOptionGroup('os', 'Pre-installed OS', v => v)}
+                 </div>
+                 <div class="sum" id="pdp-summary"></div>`
+              : ''
+          }
+
+          <div class="pdp-actions">
+            <button type="button" class="btn pdp-add" id="pdp-add">Add to cart</button>
+            <button type="button" class="btn ghost" id="pdp-view-cart">View cart</button>
+          </div>
+
+          <div class="pdp-trust">
+            <span>${POLICY.warrantyDays}-day warranty</span>
+            <span>${POLICY.burnInHours}-hour burn-in</span>
+            <span>Free shipping $${POLICY.freeShippingMin}+</span>
+          </div>
+        </div>
+      </section>
+
+      <div class="pdp-accordions">
+        <details class="pdp-acc" open>
+          <summary>Product Information</summary>
+          <div class="pdp-info-rows">
+            <div class="pdp-info-row">
+              <h3>Overview</h3>
+              <div class="pdp-lines">
+                ${overviewLines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}
+              </div>
+            </div>
+
+            <div class="pdp-info-row">
+              <h3>Gantry Certified Refurbished Products</h3>
+              <div class="pdp-lines">
+                <p>Quality enterprise hardware at transparent prices</p>
+                <p>Rigorous <a href="support.html">${POLICY.burnInHours}-hour burn-in process</a> prior to sale</p>
+                <p>Covered by Gantry&rsquo;s <a href="support.html">${POLICY.warrantyDays}-day hardware warranty</a></p>
+                <p>Verified battery health (85%+ Grade A, 80%+ Grade B) and drive diagnostics</p>
+                <p>Free shipping on orders of $${POLICY.freeShippingMin} or more</p>
+                <p>Supplies are limited</p>
+              </div>
+            </div>
+
+            <div class="pdp-info-row">
+              <h3>What&rsquo;s in the Box</h3>
+              <div class="pdp-lines">
+                ${boxItems.map(item => `<p>${escapeHtml(item)}</p>`).join('')}
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details class="pdp-acc" open>
+          <summary>Features</summary>
+          <div class="pdp-acc-body">
+            <div class="pdp-features">
+              ${featureBlocks
+                .map(
+                  feat => `
+                <div class="pdp-feat">
+                  <h4>${escapeHtml(feat.title)}</h4>
+                  <p>${escapeHtml(feat.body)}</p>
+                </div>`
+                )
+                .join('')}
+            </div>
+          </div>
+        </details>
+
+        <details class="pdp-acc" open>
+          <summary>Tech Specs</summary>
+          <div class="pdp-acc-body">
+            <div class="pdp-spec-groups">
+              ${techSpecGroups
+                .map(
+                  grp => `
+                <div class="pdp-spec-group">
+                  <h4>${escapeHtml(grp.title)}</h4>
+                  ${grp.lead ? `<p class="pdp-spec-lead">${escapeHtml(grp.lead)}</p>` : ''}
+                  ${grp.lines.map(line => `<p>${escapeHtml(line)}</p>`).join('')}
+                </div>`
+                )
+                .join('')}
+            </div>
+          </div>
+        </details>
+      </div>
+
+      ${
+        companion.length
+          ? `<section class="pdp-section" aria-labelledby="pdp-rel-h">
+               <div class="pdp-sec-head">
+                 <h2 id="pdp-rel-h">${product.laptop ? 'Also consider &amp; pair with' : 'More from Gantry'}</h2>
+                 <a class="pdp-link" href="shop.html">View all products</a>
+               </div>
+               <div class="grid pdp-related">
+                 ${companion
+                   .map(item => {
+                     const itemGrade = item.specs.find(s => /^Grade [AB]$/.test(s));
+                     const sub = itemGrade ? `${item.specs[0]} · ${itemGrade}` : item.specs[0];
+                     const href = `product.html?id=${encodeURIComponent(item.id)}`;
+                     return `
+                       <article class="card">
+                         <a class="card-link" href="${href}">
+                           ${renderThumb(item)}
+                           <h3>${escapeHtml(item.name)}</h3>
+                         </a>
+                         <p class="card-meta">${escapeHtml(sub)}</p>
+                         <span class="price">${item.laptop ? '<small>from</small> ' : ''}${formatUsd(item.price)}</span>
+                         <a class="btn ghost" href="${href}">${item.laptop ? 'View &amp; configure' : 'View product'}</a>
+                       </article>`;
+                   })
+                   .join('')}
+               </div>
+             </section>`
+          : ''
+      }`;
+
+    bindThumbImages(root);
+
+    // Gallery controller
+    const stage = $('#pdp-stage', root);
+    const mainImg = $('#pdp-main-img', root);
+    const thumbsEl = $('#pdp-thumbs', root);
+    const counterEl = $('#pdp-counter', root);
+    const prevBtn = $('#pdp-prev', root);
+    const nextBtn = $('#pdp-next', root);
+
+    const syncGalleryControls = () => {
+      const hasMulti = gallery.length > 1;
+      if (thumbsEl) thumbsEl.hidden = !hasMulti;
+      if (prevBtn) prevBtn.hidden = !hasMulti;
+      if (nextBtn) nextBtn.hidden = !hasMulti;
+      if (counterEl) {
+        counterEl.hidden = !hasMulti;
+        counterEl.textContent = `${activeIdx + 1} / ${gallery.length}`;
+      }
+    };
+
+    const showSlide = idx => {
+      if (!gallery.length || !mainImg) return;
+      activeIdx = ((idx % gallery.length) + gallery.length) % gallery.length;
+      mainImg.src = gallery[activeIdx];
+      mainImg.alt = `${product.name} — photo ${activeIdx + 1} of ${gallery.length}`;
+      if (thumbsEl) {
+        thumbsEl.querySelectorAll('.pdp-thumb').forEach((btn, i) => {
+          btn.setAttribute('aria-pressed', String(i === activeIdx));
+          btn.classList.toggle('active', i === activeIdx);
+        });
+      }
+      syncGalleryControls();
+    };
+
+    const renderThumbs = () => {
+      if (!thumbsEl) return;
+      thumbsEl.innerHTML = gallery
+        .map(
+          (src, idx) => `
+          <button type="button" class="pdp-thumb${idx === activeIdx ? ' active' : ''}" data-idx="${idx}" aria-pressed="${idx === activeIdx}" aria-label="View photo ${idx + 1} of ${gallery.length}">
+            <img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async">
+          </button>`
+        )
+        .join('');
+      thumbsEl.querySelectorAll('img').forEach((img, idx) => {
+        img.addEventListener(
+          'error',
+          () => {
+            const badSrc = gallery[idx];
+            gallery = gallery.filter(u => u !== badSrc);
+            if (activeIdx >= gallery.length) activeIdx = Math.max(0, gallery.length - 1);
+            renderThumbs();
+            if (gallery.length) showSlide(activeIdx);
+            else if (stage) stage.classList.remove('loaded');
+          },
+          { once: true }
+        );
+      });
+      syncGalleryControls();
+    };
+
+    if (mainImg) {
+      const markStageLoaded = () => stage.classList.add('loaded');
+      if (mainImg.complete && mainImg.naturalWidth > 0) markStageLoaded();
+      mainImg.addEventListener('load', markStageLoaded);
+      mainImg.addEventListener('error', () => {
+        const failed = gallery[activeIdx];
+        gallery = gallery.filter(u => u !== failed);
+        if (gallery.length) {
+          activeIdx = Math.min(activeIdx, gallery.length - 1);
+          renderThumbs();
+          showSlide(activeIdx);
+        } else {
+          mainImg.remove();
+          stage.classList.remove('loaded');
+          syncGalleryControls();
+        }
+      });
+    }
+
+    if (gallery.length > 1) {
+      renderThumbs();
+      thumbsEl.addEventListener('click', event => {
+        const btn = event.target.closest('.pdp-thumb');
+        if (btn) showSlide(Number(btn.dataset.idx));
+      });
+      if (prevBtn) prevBtn.onclick = () => showSlide(activeIdx - 1);
+      if (nextBtn) nextBtn.onclick = () => showSlide(activeIdx + 1);
+
+      let touchStartX = 0;
+      let touchStartY = 0;
+      stage.addEventListener(
+        'touchstart',
+        event => {
+          const t = event.changedTouches[0];
+          touchStartX = t.clientX;
+          touchStartY = t.clientY;
+        },
+        { passive: true }
+      );
+      stage.addEventListener(
+        'touchend',
+        event => {
+          const t = event.changedTouches[0];
+          const dx = t.clientX - touchStartX;
+          const dy = t.clientY - touchStartY;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.2) {
+            showSlide(dx < 0 ? activeIdx + 1 : activeIdx - 1);
+          }
+        },
+        { passive: true }
+      );
+
+      document.addEventListener('keydown', event => {
+        if (isModalOpen() || gallery.length <= 1) return;
+        const tag = document.activeElement?.tagName;
+        if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+        if (event.key === 'ArrowLeft') showSlide(activeIdx - 1);
+        else if (event.key === 'ArrowRight') showSlide(activeIdx + 1);
+      });
+    }
+
+    // Live price, stock, and build summary
+    const priceEl = $('#pdp-price', root);
+    const stockEl = $('#pdp-stock', root);
+    const shipNoteEl = $('#pdp-ship-note', root);
+    const summaryEl = $('#pdp-summary', root);
+    const addBtn = $('#pdp-add', root);
+    const configEl = $('#pdp-config', root);
+
+    const syncProductState = () => {
+      const unitPrice = selection ? calcConfigPrice(product, selection) : product.price;
+      const remaining = getRemainingStock(product);
+      const inCart = getReservedQty(product.id);
+
+      priceEl.textContent = formatUsd(unitPrice);
+      stockEl.className = `pdp-stock ${remaining < 6 ? 'stock-low' : 'stock-ok'}`;
+      stockEl.textContent =
+        remaining > 0
+          ? `${remaining} in stock${inCart ? ` (${inCart} in cart)` : ''}`
+          : 'All units in your cart';
+
+      shipNoteEl.textContent =
+        unitPrice >= POLICY.freeShippingMin
+          ? 'Qualifies for free shipping at checkout.'
+          : `Free shipping on orders $${POLICY.freeShippingMin}+ (or $${POLICY.shippingFee} flat rate).`;
+
+      if (summaryEl && selection) {
+        summaryEl.innerHTML = `
+          <p>Base unit: ${escapeHtml(product.specs.slice(0, 2).join(', '))}</p>
+          <p>Your build: ${escapeHtml(formatConfig(selection))}</p>
+          <p>Included: ${POLICY.warrantyDays}-day warranty, ${POLICY.burnInHours}-hour burn-in</p>`;
+      }
+
+      addBtn.disabled = remaining < 1;
+      addBtn.textContent =
+        remaining < 1 ? 'All units in your cart' : `Add to cart — ${formatUsd(unitPrice)}`;
+    };
+
+    if (configEl && selection) {
+      configEl.addEventListener('change', event => {
+        const { name, value } = event.target;
+        if (name in selection) {
+          selection[name] = name === 'os' ? value : Number(value);
+          syncProductState();
+        }
+      });
+    }
+
+    addBtn.onclick = () => {
+      addToCart(product, selection ? { ...selection } : null);
+      syncProductState();
+    };
+    $('#pdp-view-cart', root).onclick = openCartModal;
+
+    window.addEventListener('gantry:change', syncProductState);
+    syncProductState();
+  }
+
   // Boot sequence (chrome.js syncs header cart/auth badges once injected)
   loadCart();
   initPolicyCopy();
   initHomePage();
   initShopPage();
-  initThermalPage();
+  initProductPage();
 })(
   ...(typeof PRODUCTS !== 'undefined'
-    ? [OPT, CATS, POLICY, PRODUCTS, typeof THERMAL_ITEMS !== 'undefined' ? THERMAL_ITEMS : []]
-    : (d => [d.OPT, d.CATS, d.POLICY, d.PRODUCTS, d.THERMAL_ITEMS])(require('./data.js')))
+    ? [OPT, CATS, POLICY, PRODUCTS, typeof TECH_SPECS !== 'undefined' ? TECH_SPECS : {}]
+    : (d => [d.OPT, d.CATS, d.POLICY, d.PRODUCTS, d.TECH_SPECS || {}])(require('./data.js')))
 );
